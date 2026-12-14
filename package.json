@@ -1,0 +1,38 @@
+{
+  "name": "pq-vault",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Medical records vault with field-level encryption, secure sessions and hybrid post-quantum protection",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=26.15.0"
+  },
+  "workspaces": [
+    "packages/crypto",
+    "packages/api",
+    "packages/web"
+  ],
+  "scripts": {
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "argon2@0.45.3": true,
+    "msgpackr-extract@3.0.7": true
+  }
+}
