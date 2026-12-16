@@ -10,7 +10,7 @@ export interface AeadSealed {
   tag: Uint8Array<ArrayBuffer>;
 }
 
-async function importAesKey(key: Uint8Array, usage: KeyUsage): Promise<CryptoKey> {
+async function importAesKey(key: Uint8Array, usage: 'encrypt' | 'decrypt'): Promise<CryptoKey> {
   if (key.length !== KEY_LENGTH) throw new Error('AES-256-GCM requires a 32-byte key');
   return crypto.subtle.importKey('raw', asBuffer(key), 'AES-GCM', false, [usage]);
 }
