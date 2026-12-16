@@ -20,7 +20,8 @@
     "typecheck": "npm run typecheck --workspaces",
     "test": "vitest run",
     "certs:dev": "sh scripts/gen-dev-cert.sh",
-    "tls:check": "sh scripts/check-tls.sh"
+    "tls:check": "sh scripts/check-tls.sh",
+    "bench": "npm run bench -w @pq-vault/crypto"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
