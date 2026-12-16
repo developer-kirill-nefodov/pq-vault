@@ -1,6 +1,7 @@
 import type { Config } from './config.ts';
 import { connectMongo } from './db/mongo.ts';
-import { connectRedis } from './db/redis.ts';
+import { connectRedis, redisOptions } from './db/redis.ts';
+import { RotationJobs } from './jobs/rotation.ts';
 import { KeysRepo } from './repos/keys.repo.ts';
 import { RecordsRepo } from './repos/records.repo.ts';
 import { UsersRepo } from './repos/users.repo.ts';
@@ -33,7 +34,14 @@ export async function createContainer(config: Config, overrides: ContainerOverri
   const redis = connectRedis(config.redisUrl);
   const keys = new KeysService(keysRepo, kms);
   const accessTokens = await HybridAccessTokenService.create(config.masterKey, overrides.now);
-  const sessions = new SessionStore(redis, overrides.redisPrefix);
+  const redisPrefix = overrides.redisPrefix ?? 'pqv:';
+  const sessions = new SessionStore(redis, redisPrefix);
+  const records = new RecordsService(recordsRepo, keys, kms);
+  const rotation = new RotationJobs(redisOptions(config.redisUrl), redisPrefix, {
+    keys,
+    records,
+    recordsRepo,
+  });
 
   return {
     config,
@@ -41,7 +49,8 @@ export async function createContainer(config: Config, overrides: ContainerOverri
     kms,
     keys,
     recordsRepo,
-    records: new RecordsService(recordsRepo, keys, kms),
+    records,
+    rotation,
     redis,
     sessions,
     accessTokens,
@@ -53,6 +62,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
       adminEmails: config.adminEmails,
     }),
     async close() {
+      await rotation.close();
       await Promise.all([mongo.close(), redis.quit()]);
     },
   };

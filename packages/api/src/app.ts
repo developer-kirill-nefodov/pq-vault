@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { Container } from './container.ts';
 import { registerErrorHandler } from './http/errors.ts';
+import { adminRoutes } from './routes/admin.routes.ts';
 import { authRoutes } from './routes/auth.routes.ts';
 import { recordsRoutes } from './routes/records.routes.ts';
 import { systemRoutes } from './routes/system.routes.ts';
@@ -26,5 +27,6 @@ export async function buildApp(
   await app.register(systemRoutes, container);
   await app.register(authRoutes, container);
   await app.register(recordsRoutes, container);
+  await app.register(adminRoutes, container);
   return app;
 }

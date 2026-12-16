@@ -63,24 +63,16 @@ export class RecordsService {
   /** Opens the client envelope and stores every sensitive field encrypted with the user's active DEK. */
   async create(userId: string, envelope: SealedBox): Promise<RecordView> {
     const plaintext = await this.kms.openClientEnvelope(envelope, userId);
-    const fields = sensitiveFieldsSchema.parse(parseJson(plaintext));
+    return this.createFromFields(userId, sensitiveFieldsSchema.parse(parseJson(plaintext)));
+  }
+
+  async createFromFields(userId: string, fields: SensitiveFields): Promise<RecordView> {
     const { version, dek } = await this.keys.getActive(userId);
-    const fieldKey = await deriveFieldKey(dek);
     const now = new Date();
     const base = { _id: new ObjectId(), ownerId: userId };
-
-    const encrypted = {} as Record<SensitiveField, string>;
-    for (const field of SENSITIVE_FIELDS) {
-      encrypted[field] = await encryptField(
-        fieldKey,
-        version,
-        fields[field],
-        fieldContext(base, field),
-      );
-    }
     const doc: RecordDocument = {
       ...base,
-      ...encrypted,
+      ...(await this.encrypt(base, fields, version, dek)),
       keyVersion: version,
       mrnIndex: await blindIndex(await this.kms.blindKey(userId), fields.mrn),
       createdAt: now,
@@ -88,6 +80,25 @@ export class RecordsService {
     };
     await this.repo.insert(doc);
     return this.toView(doc, fields);
+  }
+
+  async encrypt(
+    doc: Pick<RecordDocument, '_id' | 'ownerId'>,
+    fields: SensitiveFields,
+    version: number,
+    dek: Uint8Array,
+  ): Promise<Record<SensitiveField, string>> {
+    const fieldKey = await deriveFieldKey(dek);
+    const encrypted = {} as Record<SensitiveField, string>;
+    for (const field of SENSITIVE_FIELDS) {
+      encrypted[field] = await encryptField(
+        fieldKey,
+        version,
+        fields[field],
+        fieldContext(doc, field),
+      );
+    }
+    return encrypted;
   }
 
   async get(userId: string, id: string): Promise<RecordView> {
