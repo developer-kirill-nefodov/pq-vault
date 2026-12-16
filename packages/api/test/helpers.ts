@@ -1,7 +1,7 @@
 import { randomBytes, toBase64Url } from '@pq-vault/crypto';
 import { buildApp } from '../src/app.ts';
 import { loadConfig } from '../src/config.ts';
-import { createContainer, type Container } from '../src/container.ts';
+import { createContainer, type Container, type ContainerOverrides } from '../src/container.ts';
 
 export interface TestContext {
   container: Container;
@@ -9,7 +9,10 @@ export interface TestContext {
   close(): Promise<void>;
 }
 
-export async function createTestContext(env: Record<string, string> = {}): Promise<TestContext> {
+export async function createTestContext(
+  env: Record<string, string> = {},
+  overrides: ContainerOverrides = {},
+): Promise<TestContext> {
   const mongoBase = process.env.MONGO_URL ?? 'mongodb://localhost:27017/pq-vault-test';
   const url = new URL(mongoBase);
   url.pathname = `/pq-vault-test-${toBase64Url(randomBytes(6)).replace(/[-_]/g, 'x')}`;
@@ -19,7 +22,7 @@ export async function createTestContext(env: Record<string, string> = {}): Promi
     MASTER_KEY: toBase64Url(randomBytes(32)),
     ...env,
   });
-  const container = await createContainer(config);
+  const container = await createContainer(config, overrides);
   const app = await buildApp(container, { logger: false });
   await app.ready();
   return {
