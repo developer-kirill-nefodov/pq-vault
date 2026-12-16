@@ -1,28 +1,30 @@
 import { CLIENT_ENVELOPE_INFO, decodeKemPublicKey, sealBox, utf8 } from '@pq-vault/crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { AccessTokenService } from '../src/http/auth.ts';
 import { clientEnvelopeAad } from '../src/services/kms.service.ts';
-import { createTestContext, type TestContext } from './helpers.ts';
-
-const stubTokens: AccessTokenService = {
-  async issue(principal) {
-    return `user:${principal.userId}`;
-  },
-  async verify(token) {
-    if (!token.startsWith('user:')) throw new Error('invalid');
-    return { userId: token.slice(5), role: 'user' };
-  },
-};
+import { createTestContext, registerUser, type TestContext } from './helpers.ts';
 
 let ctx: TestContext;
+type User = Awaited<ReturnType<typeof registerUser>>;
+const users: Record<string, User> = {};
 
 beforeAll(async () => {
-  ctx = await createTestContext({}, { accessTokens: stubTokens });
+  ctx = await createTestContext();
+  for (const name of ['alice', 'bob', 'carol', 'dave', 'erin']) {
+    users[name] = await registerUser(ctx, `${name}@example.com`);
+  }
 });
 
 afterAll(async () => {
   await ctx.close();
 });
+
+function user(name: string): User {
+  const found = users[name];
+  if (!found) throw new Error(`Unknown user ${name}`);
+  return found;
+}
+
+const auth = (name: string) => ({ authorization: `Bearer ${user(name).accessToken}` });
 
 async function envelopeFor(userId: string, fields: unknown) {
   const res = await ctx.app.inject({ method: 'GET', url: '/kms/public-key' });
@@ -35,12 +37,12 @@ async function envelopeFor(userId: string, fields: unknown) {
   );
 }
 
-async function createRecord(userId: string, fields: Record<string, string>) {
+async function createRecord(name: string, fields: Record<string, string>) {
   return ctx.app.inject({
     method: 'POST',
     url: '/records',
-    headers: { authorization: `Bearer user:${userId}` },
-    payload: { envelope: await envelopeFor(userId, fields) },
+    headers: auth(name),
+    payload: { envelope: await envelopeFor(user(name).userId, fields) },
   });
 }
 
@@ -60,7 +62,7 @@ describe('records API', () => {
     const read = await ctx.app.inject({
       method: 'GET',
       url: `/records/${id}`,
-      headers: { authorization: 'Bearer user:alice' },
+      headers: auth('alice'),
     });
     expect(read.statusCode).toBe(200);
     expect(read.headers['cache-control']).toBe('no-store');
@@ -69,14 +71,16 @@ describe('records API', () => {
     const other = await ctx.app.inject({
       method: 'GET',
       url: `/records/${id}`,
-      headers: { authorization: 'Bearer user:bob' },
+      headers: auth('bob'),
     });
     expect(other.statusCode).toBe(404);
   });
 
   it('stores sensitive fields encrypted and never the plaintext MRN', async () => {
     const { id } = (await createRecord('carol', sample)).json();
-    const raw = await ctx.container.db.collection('records').findOne({ ownerId: 'carol' });
+    const raw = await ctx.container.db
+      .collection('records')
+      .findOne({ ownerId: user('carol').userId });
     expect(raw?._id.toHexString()).toBe(id);
     for (const field of ['diagnosis', 'labResults', 'mrn']) {
       expect(raw?.[field]).toMatch(/^enc:v1:1:A256GCM:/);
@@ -94,7 +98,7 @@ describe('records API', () => {
     const res = await ctx.app.inject({
       method: 'GET',
       url: '/records?mrn=mrn-0042',
-      headers: { authorization: 'Bearer user:dave' },
+      headers: auth('dave'),
     });
     expect(res.statusCode).toBe(200);
     const { items } = res.json();
@@ -106,23 +110,21 @@ describe('records API', () => {
   });
 
   it('rejects an envelope sealed for another user and invalid bodies', async () => {
-    const envelope = await envelopeFor('mallory', sample);
     const stolen = await ctx.app.inject({
       method: 'POST',
       url: '/records',
-      headers: { authorization: 'Bearer user:alice' },
-      payload: { envelope },
+      headers: auth('alice'),
+      payload: { envelope: await envelopeFor(user('bob').userId, sample) },
     });
     expect(stolen.statusCode).toBe(400);
     expect(stolen.json().error).toBe('invalid_envelope');
 
-    const invalidFields = await createRecord('alice', { ...sample, mrn: 'x' });
-    expect(invalidFields.statusCode).toBe(400);
+    expect((await createRecord('alice', { ...sample, mrn: 'x' })).statusCode).toBe(400);
 
     const invalidBody = await ctx.app.inject({
       method: 'POST',
       url: '/records',
-      headers: { authorization: 'Bearer user:alice' },
+      headers: auth('alice'),
       payload: { envelope: { v: 1 } },
     });
     expect(invalidBody.statusCode).toBe(400);

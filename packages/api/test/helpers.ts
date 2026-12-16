@@ -41,3 +41,13 @@ export async function createTestContext(
     },
   };
 }
+
+export async function registerUser(ctx: TestContext, email: string) {
+  const res = await ctx.app.inject({
+    method: 'POST',
+    url: '/auth/register',
+    payload: { email, password: 'correct horse battery staple' },
+  });
+  const body = res.json();
+  return { userId: body.user.id as string, accessToken: body.accessToken as string };
+}

@@ -1,8 +1,6 @@
 import type { Config } from './config.ts';
 import { connectMongo } from './db/mongo.ts';
 import { connectRedis } from './db/redis.ts';
-import type { AccessTokenService } from './http/auth.ts';
-import { unauthorized } from './http/errors.ts';
 import { KeysRepo } from './repos/keys.repo.ts';
 import { RecordsRepo } from './repos/records.repo.ts';
 import { UsersRepo } from './repos/users.repo.ts';
@@ -12,15 +10,11 @@ import { KmsService } from './services/kms.service.ts';
 import { PasswordService } from './services/password.service.ts';
 import { RecordsService } from './services/records.service.ts';
 import { SessionStore } from './services/session.store.ts';
-
-const unconfiguredTokens: AccessTokenService = {
-  issue: () => Promise.reject(new Error('Access token service is not configured')),
-  verify: () => Promise.reject(unauthorized()),
-};
+import { HybridAccessTokenService } from './services/token.service.ts';
 
 export interface ContainerOverrides {
-  accessTokens?: AccessTokenService;
   redisPrefix?: string;
+  now?: () => number;
 }
 
 export type Container = Awaited<ReturnType<typeof createContainer>>;
@@ -38,7 +32,7 @@ export async function createContainer(config: Config, overrides: ContainerOverri
   ]);
   const redis = connectRedis(config.redisUrl);
   const keys = new KeysService(keysRepo, kms);
-  const accessTokens = overrides.accessTokens ?? unconfiguredTokens;
+  const accessTokens = await HybridAccessTokenService.create(config.masterKey, overrides.now);
   const sessions = new SessionStore(redis, overrides.redisPrefix);
 
   return {

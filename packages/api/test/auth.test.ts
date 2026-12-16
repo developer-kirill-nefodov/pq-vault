@@ -1,22 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { AccessTokenService } from '../src/http/auth.ts';
 import { REFRESH_COOKIE } from '../src/routes/auth.routes.ts';
 import { createTestContext, type TestContext } from './helpers.ts';
-
-const stubTokens: AccessTokenService = {
-  issue: async ({ userId, role }) => `${role}:${userId}`,
-  verify: async () => {
-    throw new Error('unused');
-  },
-};
 
 let ctx: TestContext;
 
 beforeAll(async () => {
-  ctx = await createTestContext(
-    { ADMIN_EMAILS: 'admin@example.com' },
-    { accessTokens: stubTokens },
-  );
+  ctx = await createTestContext({ ADMIN_EMAILS: 'admin@example.com' });
 });
 
 afterAll(async () => {
