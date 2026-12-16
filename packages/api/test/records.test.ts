@@ -1,10 +1,13 @@
 import { CLIENT_ENVELOPE_INFO, decodeKemPublicKey, sealBox, utf8 } from '@pq-vault/crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { AccessTokenVerifier } from '../src/http/auth.ts';
+import type { AccessTokenService } from '../src/http/auth.ts';
 import { clientEnvelopeAad } from '../src/services/kms.service.ts';
 import { createTestContext, type TestContext } from './helpers.ts';
 
-const stubTokens: AccessTokenVerifier = {
+const stubTokens: AccessTokenService = {
+  async issue(principal) {
+    return `user:${principal.userId}`;
+  },
   async verify(token) {
     if (!token.startsWith('user:')) throw new Error('invalid');
     return { userId: token.slice(5), role: 'user' };

@@ -8,7 +8,8 @@ export interface Principal {
   role: Role;
 }
 
-export interface AccessTokenVerifier {
+export interface AccessTokenService {
+  issue(principal: Principal): Promise<string>;
   verify(token: string): Promise<Principal>;
 }
 
@@ -18,7 +19,7 @@ declare module 'fastify' {
   }
 }
 
-export function authGuard(verifier: AccessTokenVerifier, role?: Role) {
+export function authGuard(verifier: AccessTokenService, role?: Role) {
   return async (request: FastifyRequest) => {
     const header = request.headers.authorization;
     if (!header?.startsWith('Bearer ')) throw unauthorized();

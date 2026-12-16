@@ -15,14 +15,18 @@ export async function createTestContext(
 ): Promise<TestContext> {
   const mongoBase = process.env.MONGO_URL ?? 'mongodb://localhost:27017/pq-vault-test';
   const url = new URL(mongoBase);
-  url.pathname = `/pq-vault-test-${toBase64Url(randomBytes(6)).replace(/[-_]/g, 'x')}`;
+  const runId = toBase64Url(randomBytes(6)).replace(/[-_]/g, 'x');
+  url.pathname = `/pq-vault-test-${runId}`;
   const config = loadConfig({
     MONGO_URL: url.toString(),
     REDIS_URL: process.env.REDIS_URL ?? 'redis://localhost:6379',
     MASTER_KEY: toBase64Url(randomBytes(32)),
     ...env,
   });
-  const container = await createContainer(config, overrides);
+  const container = await createContainer(config, {
+    redisPrefix: `pqv-test-${runId}:`,
+    ...overrides,
+  });
   const app = await buildApp(container, { logger: false });
   await app.ready();
   return {
@@ -31,6 +35,8 @@ export async function createTestContext(
     async close() {
       await app.close();
       await container.db.dropDatabase();
+      const keys = await container.redis.keys(`pqv-test-${runId}:*`);
+      if (keys.length > 0) await container.redis.del(...keys);
       await container.close();
     },
   };
