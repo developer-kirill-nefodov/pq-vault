@@ -6,17 +6,13 @@ import {
   hkdf,
   kemKeyPairFromSeeds,
   openBox,
+  recordEnvelopeAad,
   toBase64Url,
   unwrapDek,
-  utf8,
   wrapDek,
   type KemKeyPair,
   type SealedBox,
 } from '@pq-vault/crypto';
-
-export function clientEnvelopeAad(userId: string): Uint8Array {
-  return utf8(`pq-vault/records|${userId}`);
-}
 
 /**
  * Local KMS: the hybrid ML-KEM-768 + X25519 key pair is derived from the master key,
@@ -58,7 +54,7 @@ export class KmsService {
   }
 
   openClientEnvelope(box: SealedBox, userId: string): Promise<Uint8Array> {
-    return openBox(this.keyPair.secretKey, box, clientEnvelopeAad(userId), CLIENT_ENVELOPE_INFO);
+    return openBox(this.keyPair.secretKey, box, recordEnvelopeAad(userId), CLIENT_ENVELOPE_INFO);
   }
 
   blindKey(userId: string): Promise<Uint8Array> {

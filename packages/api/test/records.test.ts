@@ -1,6 +1,11 @@
-import { CLIENT_ENVELOPE_INFO, decodeKemPublicKey, sealBox, utf8 } from '@pq-vault/crypto';
+import {
+  CLIENT_ENVELOPE_INFO,
+  decodeKemPublicKey,
+  recordEnvelopeAad,
+  sealBox,
+  utf8,
+} from '@pq-vault/crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { clientEnvelopeAad } from '../src/services/kms.service.ts';
 import { createTestContext, registerUser, type TestContext } from './helpers.ts';
 
 let ctx: TestContext;
@@ -32,7 +37,7 @@ async function envelopeFor(userId: string, fields: unknown) {
   return sealBox(
     publicKey,
     utf8(JSON.stringify(fields)),
-    clientEnvelopeAad(userId),
+    recordEnvelopeAad(userId),
     CLIENT_ENVELOPE_INFO,
   );
 }

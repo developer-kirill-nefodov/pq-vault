@@ -126,6 +126,11 @@ export async function openBox(
   return aesGcmDecrypt(key, { iv: parts.iv, ciphertext: parts.ciphertext, tag: parts.tag }, aad);
 }
 
+/** AAD for record envelopes: binds the sealed fields to the user who submits them. */
+export function recordEnvelopeAad(userId: string): Uint8Array {
+  return utf8(`pq-vault/records|${userId}`);
+}
+
 export function dekAad(userId: string, version: number): Uint8Array {
   return utf8(`${userId}|${version}`);
 }
