@@ -18,7 +18,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "npm run typecheck --workspaces",
-    "test": "vitest run"
+    "test": "vitest run",
+    "certs:dev": "sh scripts/gen-dev-cert.sh",
+    "tls:check": "sh scripts/check-tls.sh"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
